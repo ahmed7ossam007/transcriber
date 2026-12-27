@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "transcriber"
+version = "1.2.0"
+description = "Turn audio and video files into organised text, offline."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["vosk>=0.3.45"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+transcriber = "cli:main"
+
+[tool.setuptools]
+py-modules = ["cli", "audio", "engine", "segment", "export", "server"]
+
+[tool.pytest.ini_options]
+testpaths = ["."]
+addopts = "-q"

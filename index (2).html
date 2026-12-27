@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>transcriber</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="mark" aria-hidden="true">tr</div>
+    <div class="titles">
+      <h1>transcriber</h1>
+      <p>Audio to text, on this machine.</p>
+    </div>
+    <span class="badge" id="engineBadge" hidden></span>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="dropPanel">
+    <label class="drop" id="drop" for="file">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg>
+      <span class="drop-title">Drop an audio or video file</span>
+      <span class="drop-sub">or click to choose one · MP3, M4A, WAV, OGG, MP4, MOV · up to 300 MB</span>
+      <input type="file" id="file" accept="audio/*,video/*,.m4a,.opus,.ogg,.wav,.mp3,.mp4,.mov" hidden />
+    </label>
+  </section>
+
+  <ul class="notes">
+    <li>Transcription runs offline on a local model. The audio never leaves this machine.</li>
+    <li>One file at a time, so a long recording is not competing with a queue.</li>
+    <li>Results sit in a temporary folder and are deleted an hour after the job finishes.</li>
+  </ul>
+
+  <section class="panel job" id="jobPanel" hidden aria-live="polite">
+    <div class="job-head">
+      <div class="job-name" id="jobName">file</div>
+      <button class="link" id="reset" type="button">Start over</button>
+    </div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><span id="barFill"></span></div>
+    <div class="job-state" id="jobState">Uploading</div>
+    <div class="error" id="jobError" hidden></div>
+  </section>
+
+  <section class="panel result" id="resultPanel" hidden>
+    <div class="result-head">
+      <div class="meta" id="resultMeta"></div>
+      <div class="result-actions">
+        <div class="downloads" id="downloads"></div>
+        <button class="link" id="resetResult" type="button">New file</button>
+      </div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Output format">
+      <button role="tab" class="tab is-active" data-view="text" aria-selected="true">Text</button>
+      <button role="tab" class="tab" data-view="cues" aria-selected="false">Timestamps</button>
+      <button role="tab" class="tab" data-view="srt" aria-selected="false">SRT</button>
+    </div>
+    <div class="view" id="viewText" role="tabpanel"></div>
+    <div class="view" id="viewCues" role="tabpanel" hidden></div>
+    <pre class="view code" id="viewSrt" role="tabpanel" hidden></pre>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Runs locally. Nothing is uploaded anywhere. Start it with <code>transcriber serve</code>.</p>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>
