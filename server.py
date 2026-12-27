@@ -43,6 +43,24 @@ STATIC_FILES = {
 MAX_UPLOAD_BYTES = 300 * 1024 * 1024
 JOB_TTL_SECONDS = 60 * 60
 JOB_ID = re.compile(r"^[0-9a-f]{12}$")
+MAX_NAME_LENGTH = 120
+
+
+def safe_filename(raw: str) -> str:
+    """Reduce a client-supplied name to a bare, printable file name.
+
+    The browser is not the only thing that can talk to this server, so the name
+    is treated as hostile input: it is URL-decoded once, both separators are
+    stripped down to the final component, control characters are removed, and
+    dot-only names are rejected rather than allowed to resolve to a directory.
+    """
+    name = unquote(raw or "")
+    name = name.replace("\\", "/").split("/")[-1]
+    name = "".join(character for character in name if character.isprintable())
+    name = name.strip().strip(".")
+    if not name:
+        return ""
+    return name[:MAX_NAME_LENGTH]
 
 
 @dataclass
@@ -174,6 +192,30 @@ class Handler(BaseHTTPRequestHandler):
     def _error(self, status: int, message: str) -> None:
         self._json({"error": message}, status)
 
+    def _origin_allowed(self) -> bool:
+        """Reject browser requests from other origins.
+
+        Without this, any page the user visits could POST to the local server:
+        the browser stops that page from reading the reply, but the upload and
+        the transcription would still happen.
+        """
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return True  # curl, the CLI and the tests do not send one
+        port = self.server.server_port
+        return origin in {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+
+    def do_OPTIONS(self) -> None:
+        if not self._origin_allowed():
+            self._error(HTTPStatus.FORBIDDEN, "origin not allowed")
+            return
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.send_header("Access-Control-Allow-Origin", self.headers.get("Origin", "*"))
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Filename")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.end_headers()
+
     def _static(self, name: str) -> None:
         path = (WEB_ROOT / name).resolve()
         if not path.is_file() or WEB_ROOT not in path.parents:
@@ -190,6 +232,9 @@ class Handler(BaseHTTPRequestHandler):
     # -- routes ----------------------------------------------------------
 
     def do_GET(self) -> None:
+        if not self._origin_allowed():
+            self._error(HTTPStatus.FORBIDDEN, "origin not allowed")
+            return
         path = self.path.split("?", 1)[0]
         if path in STATIC_FILES:
             self._static(STATIC_FILES[path])
@@ -231,6 +276,9 @@ class Handler(BaseHTTPRequestHandler):
         self._error(HTTPStatus.NOT_FOUND, "not found")
 
     def do_POST(self) -> None:
+        if not self._origin_allowed():
+            self._error(HTTPStatus.FORBIDDEN, "origin not allowed")
+            return
         if self.path.split("?", 1)[0] != "/api/jobs":
             self._error(HTTPStatus.NOT_FOUND, "not found")
             return
@@ -247,8 +295,10 @@ class Handler(BaseHTTPRequestHandler):
             self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "file is larger than 300 MB")
             return
 
-        raw_name = unquote(self.headers.get("X-Filename") or "upload")
-        filename = Path(raw_name).name
+        filename = safe_filename(self.headers.get("X-Filename") or "")
+        if not filename:
+            self._error(HTTPStatus.BAD_REQUEST, "missing or unusable file name")
+            return
         if not audio.is_probably_audio(Path(filename)):
             self._error(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, f"unsupported file type: {Path(filename).suffix or 'none'}")
             return

@@ -121,6 +121,39 @@ the ffmpeg conversion path (skipped automatically when ffmpeg is absent).
 
 ![The browser interface](transcript.png)
 
+## Security
+
+This program opens a port on the machine it runs on, so the server is treated as
+reachable by anything, not only by the page it ships.
+
+- **Origin check.** Requests carrying an `Origin` that is not the app's own address are
+  refused. Without that, any page the user visits could POST an upload to the local port:
+  the browser would stop that page reading the reply, but the transcription would still
+  happen. Preflight is answered only for allowed origins.
+- **File names are hostile input.** `safe_filename()` decodes once, keeps only the final
+  path component after stripping both separators, drops non-printable characters, rejects
+  `.` and `..`, and caps the length. A name like `../../etc/passwd.wav` becomes
+  `passwd.wav` and lands inside the job's own directory.
+- **No shell.** ffmpeg and ffprobe are called with argument lists, never a shell string,
+  so a file named `a;touch pwned.mp3` is just a file name. Verified end to end.
+- **Upload limit is server-side.** The body size is checked from `Content-Length` before a
+  single byte is read, and the declared length is what gets consumed.
+- **Static files come from a whitelist**, not from the request path, so there is no
+  directory traversal on `/`.
+- **Job ids are validated** against a strict pattern before any lookup.
+- **Per-job directories** are created with `mkdtemp` (0700) and deleted an hour after the
+  job finishes; nothing is written outside them.
+- **Binds to 127.0.0.1 by default.** `--host 0.0.0.0` exposes it to the network, and the
+  program does not stop you, so only do it on a network you trust.
+
+`test_security.py` holds 15 tests written the way an attacker would use the endpoints:
+traversal names, URL-encoded traversal, control characters, cross-origin upload, missing
+and unusable names, wrong file types, an oversized declared body, an empty body, static
+traversal, unknown files and invalid job ids.
+
+Not tested here: a hostile local user with the same account can read the temp directory
+while a job runs, and there is no authentication because there is no notion of users.
+
 ## Layout
 
 | Path | Contents |
